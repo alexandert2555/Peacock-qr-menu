@@ -24,11 +24,13 @@ import {
   ArrowDown,
   Search,
   Trash2,
+  Eye,
   EyeOff,
   AlertTriangle,
   Lock,
   LogOut,
   RefreshCw,
+  ExternalLink,
 } from "lucide-react";
 import { AddMenuItemDialog, type CategoryOption } from "@/components/AddMenuItemDialog";
 import { ImageUrlsCell } from "@/components/ImageUrlsEditor";
@@ -65,8 +67,11 @@ const formatRlsHint = (action: "DELETE" | "UPDATE", message: string): string => 
 const Admin = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loggingIn, setLoggingIn] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [adminEmail, setAdminEmail] = useState<string>("");
   const [adminName, setAdminName] = useState<string>("");
   const [rows, setRows] = useState<MenuRow[]>([]);
@@ -154,12 +159,35 @@ const Admin = () => {
   const onLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
-    const { error } = await adminSupabase.auth.signInWithPassword({ email, password });
+    setLoggingIn(true);
+    const { error } = await adminSupabase.auth.signInWithPassword({ email: email.trim(), password });
+    setLoggingIn(false);
     if (error) setAuthError(error.message);
   };
 
   const onLogout = async () => {
-    await adminSupabase.auth.signOut();
+    setLoggingOut(true);
+    try {
+      const { error } = await adminSupabase.auth.signOut();
+      if (error) {
+        console.warn("Global signOut failed, clearing local session:", error.message);
+        await adminSupabase.auth.signOut({ scope: "local" });
+      }
+    } catch (err) {
+      console.warn("SignOut error, clearing local session:", err);
+      await adminSupabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+    } finally {
+      setIsLoggedIn(false);
+      setAdminEmail("");
+      setAdminName("");
+      setRows([]);
+      setEdits({});
+      setSearchQuery("");
+      setPassword("");
+      setAuthError(null);
+      setLoggingOut(false);
+      toast.success("Logged out.");
+    }
   };
 
   const updateRowEdit = useCallback((row: MenuRow, patch: Partial<RowEditState>) => {
@@ -672,20 +700,82 @@ const Admin = () => {
 
   if (!isLoggedIn) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4">
-        <Card className="w-full max-w-md p-6 space-y-4">
-          <h1 className="text-2xl font-bold">Admin Login</h1>
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-muted/40 p-4">
+        <Card className="w-full max-w-md p-6 sm:p-8 space-y-6 shadow-sm">
+          <div className="text-center space-y-3">
+            <img
+              src="https://static.wixstatic.com/media/0f97bf_7a606b6e0a27475c8a3e4af0d40c70fb~mv2.png"
+              alt="Peacock London"
+              className="h-12 mx-auto object-contain"
+            />
+            <div className="space-y-1">
+              <h1 className="text-xl font-semibold tracking-tight text-foreground">
+                Menu Management
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Sign in to manage Peacock London menu items
+              </p>
+            </div>
+          </div>
+
           <form className="space-y-4" onSubmit={onLogin}>
-            <div className="space-y-1">
-              <label className="text-sm">Email</label>
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <div className="space-y-1.5">
+              <Label htmlFor="admin-email">Email</Label>
+              <Input
+                id="admin-email"
+                type="email"
+                autoComplete="email"
+                placeholder="admin@peacocklondon.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={loggingIn}
+                required
+              />
             </div>
-            <div className="space-y-1">
-              <label className="text-sm">Password</label>
-              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <div className="space-y-1.5">
+              <Label htmlFor="admin-password">Password</Label>
+              <div className="relative">
+                <Input
+                  id="admin-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={loggingIn}
+                  className="pr-10"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  tabIndex={-1}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
             </div>
-            {authError && <p className="text-sm text-red-500">{authError}</p>}
-            <Button type="submit" className="w-full">Login</Button>
+            {authError && (
+              <p className="text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded-md px-3 py-2">
+                {authError}
+              </p>
+            )}
+            <Button type="submit" className="w-full" disabled={loggingIn}>
+              {loggingIn ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                "Sign In"
+              )}
+            </Button>
           </form>
         </Card>
       </div>
@@ -719,21 +809,34 @@ const Admin = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <div className="hidden md:flex items-center gap-2.5 pr-3 border-r border-border">
+            <div className="flex items-center gap-2 pr-2 sm:pr-3 border-r border-border">
               <div className="w-8 h-8 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center justify-center text-xs font-semibold flex-shrink-0">
                 {adminInitials}
               </div>
-              <div className="leading-tight text-right">
-                <div className="text-sm font-medium text-foreground">
+              <div className="leading-tight text-left sm:text-right">
+                <div className="text-xs sm:text-sm font-medium text-foreground max-w-[120px] sm:max-w-none truncate">
                   {adminName || "Admin"}
                 </div>
                 {adminEmail && (
-                  <div className="text-[11px] text-muted-foreground max-w-[180px] truncate">
+                  <div className="hidden sm:block text-[11px] text-muted-foreground max-w-[180px] truncate">
                     {adminEmail}
                   </div>
                 )}
               </div>
             </div>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-10 text-muted-foreground hover:text-foreground"
+              asChild
+              title="Open live menu in a new tab"
+            >
+              <a href="/menu" target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-4 w-4 mr-1.5" />
+                Live Menu
+              </a>
+            </Button>
 
             <AddMenuItemDialog
               existingRows={rows}
@@ -755,12 +858,17 @@ const Admin = () => {
             <Button
               variant="outline"
               size="sm"
-              className="h-10 text-muted-foreground hover:text-destructive hover:border-destructive/40 hover:bg-destructive/5"
+              className="h-10 border-destructive/30 text-destructive hover:bg-destructive hover:text-destructive-foreground hover:border-destructive"
               onClick={() => void onLogout()}
+              disabled={loggingOut}
               title="Sign out"
             >
-              <LogOut className="h-4 w-4 mr-1.5" />
-              Logout
+              {loggingOut ? (
+                <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+              ) : (
+                <LogOut className="h-4 w-4 mr-1.5" />
+              )}
+              {loggingOut ? "Logging out..." : "Logout"}
             </Button>
           </div>
         </div>

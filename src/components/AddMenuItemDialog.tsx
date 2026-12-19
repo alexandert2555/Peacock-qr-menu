@@ -18,10 +18,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { AlertCircle, CheckCircle2, Download, Loader2, Plus, Upload } from "lucide-react";
 import { ImageUrlsEditor } from "@/components/ImageUrlsEditor";
-import {
-  OrderNeighborPreview,
-  getCategoryOrderSummary,
-} from "@/components/DisplayOrderDialog";
+import { OrderNeighborPreview } from "@/components/DisplayOrderDialog";
+import { getCategoryOrderSummary } from "@/lib/displayOrder";
 
 type MenuRow = Database["public"]["Tables"]["menu_items"]["Row"];
 type MenuInsert = Database["public"]["Tables"]["menu_items"]["Insert"];
