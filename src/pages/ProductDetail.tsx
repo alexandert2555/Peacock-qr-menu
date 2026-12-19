@@ -49,7 +49,7 @@ const ProductDetail = () => {
         nameEn: data.name_en,
         nameCn: data.name_cn,
         price: Number(data.price),
-        images: data.image_urls || ["/placeholder.svg"],
+        images: data.image_urls?.length ? data.image_urls : ["/placeholder.svg"],
         ingredientsEn: data.ingredients_en || "",
         ingredientsCn: data.ingredients_cn || "",
       };

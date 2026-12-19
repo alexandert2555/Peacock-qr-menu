@@ -54,7 +54,7 @@ const Menu = () => {
         nameEn: item.name_en,
         nameCn: item.name_cn,
         price: Number(item.price),
-        images: item.image_urls || ["/placeholder.svg"],
+        images: item.image_urls?.length ? item.image_urls : ["/placeholder.svg"],
         ingredientsEn: item.ingredients_en || "",
         ingredientsCn: item.ingredients_cn || "",
       }));
